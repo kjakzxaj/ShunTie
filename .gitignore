@@ -6,3 +6,6 @@ dist/*.sha256
 history.db
 *.tmp
 .DS_Store
+
+__pycache__/
+*.pyc
