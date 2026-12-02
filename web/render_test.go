@@ -1,6 +1,8 @@
 package web_test
 
 import (
+	"context"
+	"errors"
 	"image/png"
 	"os"
 	"os/exec"
@@ -11,6 +13,11 @@ import (
 )
 
 func chromePath() string {
+	if p := os.Getenv("CHROME_BIN"); p != "" {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
 	for _, c := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser"} {
 		if p, err := exec.LookPath(c); err == nil {
 			return p
@@ -46,24 +53,41 @@ func TestHeadlessChromeRendersEmptyAndList(t *testing.T) {
 func capture(t *testing.T, chrome, url, out string) {
 	t.Helper()
 	_ = os.Remove(out)
+	profile := filepath.Join(t.TempDir(), "chrome-profile")
 	args := []string{
 		"--headless=new",
 		"--disable-gpu",
 		"--no-sandbox",
+		"--user-data-dir=" + profile,
+		"--no-first-run",
+		"--disable-dev-shm-usage",
+		"--disable-background-networking",
 		"--hide-scrollbars",
 		"--force-device-scale-factor=1",
 		"--window-size=420,580",
-		"--virtual-time-budget=4000",
+		"--virtual-time-budget=8000",
+		"--run-all-compositor-stages-before-draw",
 		"--default-background-color=FF1B1D24",
 		"--screenshot=" + out,
 		url,
 	}
-	cmd := exec.Command(chrome, args...)
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, chrome, args...)
 	b, err := cmd.CombinedOutput()
 	if err != nil {
+		// Headless Chrome often writes the screenshot then keeps running.
+		if st, statErr := os.Stat(out); statErr == nil && st.Size() > 1000 {
+			goto waitFile
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			if st, statErr := os.Stat(out); statErr == nil && st.Size() > 1000 {
+				goto waitFile
+			}
+		}
 		t.Fatalf("chrome: %v\n%s", err, b)
 	}
+waitFile:
 	// Headless chrome may need a moment to flush the file.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
@@ -116,8 +140,15 @@ func assertVisibleUI(t *testing.T, path, kind string) {
 			distinct++
 		}
 	}
-	if light < 200 {
-		t.Fatalf("%s: too few light pixels (%d); UI text probably missing", kind, light)
+	opaque := light + dark
+	if opaque == 0 {
+		t.Fatalf("%s: no opaque pixels", kind)
+	}
+	// Headless Chrome on CI uses slightly dimmer anti-aliased glyphs; require a
+	// modest share of bright pixels instead of a fixed count.
+	minLight := max(80, (b.Dx()*b.Dy())/800)
+	if light < minLight {
+		t.Fatalf("%s: too few light pixels (%d, want >= %d); UI text probably missing", kind, light, minLight)
 	}
 	if dark < 1000 {
 		t.Fatalf("%s: background missing (dark=%d)", kind, dark)
