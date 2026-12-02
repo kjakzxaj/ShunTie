@@ -1,6 +1,8 @@
 package web_test
 
 import (
+	"context"
+	"errors"
 	"image/png"
 	"os"
 	"os/exec"
@@ -46,10 +48,15 @@ func TestHeadlessChromeRendersEmptyAndList(t *testing.T) {
 func capture(t *testing.T, chrome, url, out string) {
 	t.Helper()
 	_ = os.Remove(out)
+	profile := filepath.Join(t.TempDir(), "chrome-profile")
 	args := []string{
 		"--headless=new",
 		"--disable-gpu",
 		"--no-sandbox",
+		"--user-data-dir=" + profile,
+		"--no-first-run",
+		"--disable-dev-shm-usage",
+		"--disable-background-networking",
 		"--hide-scrollbars",
 		"--force-device-scale-factor=1",
 		"--window-size=420,580",
@@ -58,12 +65,23 @@ func capture(t *testing.T, chrome, url, out string) {
 		"--screenshot=" + out,
 		url,
 	}
-	cmd := exec.Command(chrome, args...)
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, chrome, args...)
 	b, err := cmd.CombinedOutput()
 	if err != nil {
+		// Headless Chrome often writes the screenshot then keeps running.
+		if st, statErr := os.Stat(out); statErr == nil && st.Size() > 1000 {
+			goto waitFile
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			if st, statErr := os.Stat(out); statErr == nil && st.Size() > 1000 {
+				goto waitFile
+			}
+		}
 		t.Fatalf("chrome: %v\n%s", err, b)
 	}
+waitFile:
 	// Headless chrome may need a moment to flush the file.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {

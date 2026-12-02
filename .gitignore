@@ -4,6 +4,8 @@ dist/*.sha256
 *.syso
 *.log
 history.db
+!internal/selfcheck/testdata/history.db
+shuntie-debug/
 *.tmp
 .DS_Store
 
