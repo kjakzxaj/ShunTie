@@ -348,7 +348,7 @@
   </div>
   <div id="settings"></div>
   <footer>
-    <div id="hint"><kbd id="hk">Ctrl+Shift+V</kbd> 打开 · <kbd>Enter</kbd> 粘贴 · <kbd>Esc</kbd> 关闭</div>
+    <div id="hint"><kbd id="hk">Ctrl+Shift+V</kbd> 打开 · 单击复制 · <kbd>Enter</kbd> 粘贴到上个窗口 · <kbd>Esc</kbd> 关闭</div>
     <div id="count"></div>
   </footer>
 </div>
@@ -445,6 +445,8 @@
         return { url: '/api/settings', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params[0] || {}) } };
       case 'paste':
         return { url: '/api/paste', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: params[0] }) } };
+      case 'copy':
+        return { url: '/api/copy', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: params[0] }) } };
       case 'pin':
         return { url: '/api/pin', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: params[0], pinned: params[1] }) } };
       case 'delete':
@@ -670,7 +672,12 @@
       qEl.focus();
       return;
     }
-    await api('paste', id);
+    try {
+      await api('copy', id);
+    } catch (e) {
+      console.error(e);
+    }
+    qEl.focus();
   });
 
   let searchTimer = 0;

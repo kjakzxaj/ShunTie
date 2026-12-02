@@ -12,6 +12,7 @@ import (
 type Hooks struct {
 	List         func(q string) (ListResult, error)
 	Paste        func(id int64) error
+	Copy         func(id int64) error
 	Pin          func(id int64, pinned bool) error
 	Delete       func(id int64) error
 	Clear        func() error
@@ -39,6 +40,7 @@ func (h Hooks) errorf(format string, args ...any) {
 func (h Hooks) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/list", h.handleList)
 	mux.HandleFunc("/api/paste", h.handlePaste)
+	mux.HandleFunc("/api/copy", h.handleCopy)
 	mux.HandleFunc("/api/pin", h.handlePin)
 	mux.HandleFunc("/api/delete", h.handleDelete)
 	mux.HandleFunc("/api/clear", h.handleClear)
@@ -95,6 +97,30 @@ func (h Hooks) handleList(w http.ResponseWriter, r *http.Request) {
 	}
 	h.info("API /api/list 返回 %d 条", len(res.Items))
 	writeJSON(w, http.StatusOK, res)
+}
+
+func (h Hooks) handleCopy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "只支持 POST")
+		return
+	}
+	if h.Copy == nil {
+		writeErr(w, http.StatusNotImplemented, "不支持复制")
+		return
+	}
+	var in struct {
+		ID int64 `json:"id"`
+	}
+	if err := readJSON(r, &in); err != nil || in.ID == 0 {
+		writeErr(w, http.StatusBadRequest, "缺少条目")
+		return
+	}
+	if err := h.Copy(in.ID); err != nil {
+		h.errorf("API /api/copy 失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeOK(w, nil)
 }
 
 func (h Hooks) handlePaste(w http.ResponseWriter, r *http.Request) {

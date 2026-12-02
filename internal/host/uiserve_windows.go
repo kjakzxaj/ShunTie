@@ -32,6 +32,9 @@ func (a *App) startUIServer() (string, error) {
 		Paste: func(id int64) error {
 			return a.callOnUI(func() error { return a.pasteItem(id) })
 		},
+		Copy: func(id int64) error {
+			return a.callOnUI(func() error { return a.copyItem(id) })
+		},
 		Pin: func(id int64, pinned bool) error {
 			return a.callOnUI(func() error { return a.hist.Pin(id, pinned) })
 		},

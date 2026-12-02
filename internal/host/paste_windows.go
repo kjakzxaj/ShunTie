@@ -9,9 +9,52 @@ import (
 	"unsafe"
 
 	"shuntie/internal/cliputil"
+	"shuntie/internal/store"
 
 	"golang.org/x/sys/windows"
 )
+
+func (a *App) copyItem(id int64) error {
+	it, err := a.hist.Get(id)
+	if err != nil {
+		return err
+	}
+	return a.writeHistoryToClipboard(it)
+}
+
+func (a *App) writeHistoryToClipboard(it store.Item) error {
+	needWrite := true
+	if it.Kind == cliputil.KindText {
+		// If it is already on the clipboard, skip the write to stay snappier.
+		if cur, _, _, ok := a.peekText(); ok && cur == it.Text {
+			needWrite = false
+		}
+	}
+	if !needWrite {
+		return nil
+	}
+	a.ignoreClipboard++
+	if it.Kind == cliputil.KindImage {
+		var img image.Image
+		if len(it.Image) > 0 {
+			img, _ = cliputil.DecodeImage(it.Image)
+		}
+		if err := a.writeClipboardImage(it.Image, img); err != nil {
+			if a.ignoreClipboard > 0 {
+				a.ignoreClipboard--
+			}
+			return err
+		}
+	} else {
+		if err := a.writeClipboardText(it.Text); err != nil {
+			if a.ignoreClipboard > 0 {
+				a.ignoreClipboard--
+			}
+			return err
+		}
+	}
+	return nil
+}
 
 func (a *App) pasteItem(id int64) error {
 	it, err := a.hist.Get(id)
@@ -21,34 +64,8 @@ func (a *App) pasteItem(id int64) error {
 	target := a.prevForeground
 	a.hidePanel(false)
 
-	needWrite := true
-	if it.Kind == cliputil.KindText {
-		// If it is already on the clipboard, skip the write to stay snappier.
-		if cur, _, _, ok := a.peekText(); ok && cur == it.Text {
-			needWrite = false
-		}
-	}
-	if needWrite {
-		a.ignoreClipboard++
-		if it.Kind == cliputil.KindImage {
-			var img image.Image
-			if len(it.Image) > 0 {
-				img, _ = cliputil.DecodeImage(it.Image)
-			}
-			if err := a.writeClipboardImage(it.Image, img); err != nil {
-				if a.ignoreClipboard > 0 {
-					a.ignoreClipboard--
-				}
-				return err
-			}
-		} else {
-			if err := a.writeClipboardText(it.Text); err != nil {
-				if a.ignoreClipboard > 0 {
-					a.ignoreClipboard--
-				}
-				return err
-			}
-		}
+	if err := a.writeHistoryToClipboard(it); err != nil {
+		return err
 	}
 
 	a.pasteTarget = target

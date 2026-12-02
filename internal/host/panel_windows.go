@@ -582,6 +582,12 @@ func (a *App) dispatch(method string, params []json.RawMessage) (any, error) {
 			_ = json.Unmarshal(params[0], &id)
 		}
 		return nil, a.pasteItem(id)
+	case "copy":
+		var id int64
+		if len(params) > 0 {
+			_ = json.Unmarshal(params[0], &id)
+		}
+		return nil, a.copyItem(id)
 	case "pin":
 		var id int64
 		var pinned bool
