@@ -13,6 +13,11 @@ import (
 )
 
 func chromePath() string {
+	if p := os.Getenv("CHROME_BIN"); p != "" {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
 	for _, c := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser"} {
 		if p, err := exec.LookPath(c); err == nil {
 			return p
@@ -60,7 +65,8 @@ func capture(t *testing.T, chrome, url, out string) {
 		"--hide-scrollbars",
 		"--force-device-scale-factor=1",
 		"--window-size=420,580",
-		"--virtual-time-budget=4000",
+		"--virtual-time-budget=8000",
+		"--run-all-compositor-stages-before-draw",
 		"--default-background-color=FF1B1D24",
 		"--screenshot=" + out,
 		url,
@@ -134,8 +140,15 @@ func assertVisibleUI(t *testing.T, path, kind string) {
 			distinct++
 		}
 	}
-	if light < 200 {
-		t.Fatalf("%s: too few light pixels (%d); UI text probably missing", kind, light)
+	opaque := light + dark
+	if opaque == 0 {
+		t.Fatalf("%s: no opaque pixels", kind)
+	}
+	// Headless Chrome on CI uses slightly dimmer anti-aliased glyphs; require a
+	// modest share of bright pixels instead of a fixed count.
+	minLight := max(80, (b.Dx()*b.Dy())/800)
+	if light < minLight {
+		t.Fatalf("%s: too few light pixels (%d, want >= %d); UI text probably missing", kind, light, minLight)
 	}
 	if dark < 1000 {
 		t.Fatalf("%s: background missing (dark=%d)", kind, dark)

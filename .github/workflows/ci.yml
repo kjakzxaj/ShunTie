@@ -21,12 +21,15 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install Chromium for UI render test
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y chromium-browser 2>/dev/null || sudo apt-get install -y chromium
+      - uses: browser-actions/setup-chrome@v1
+        id: setup-chrome
+
+      - name: Install fonts for Chinese UI render test
+        run: sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk fonts-liberation
 
       - name: Run tests
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: go test ./...
 
   build-windows:
