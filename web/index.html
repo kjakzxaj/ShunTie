@@ -644,38 +644,59 @@
     if (on) on.scrollIntoView({ block: 'nearest' });
   }
 
+  let hintHTML = '';
+  let copyFlashTimer = 0;
+  function flashCopied() {
+    const hint = document.getElementById('hint');
+    if (!hintHTML) hintHTML = hint.innerHTML;
+    hint.textContent = '已复制到剪贴板，可到任意位置 Ctrl+V';
+    clearTimeout(copyFlashTimer);
+    copyFlashTimer = setTimeout(() => { hint.innerHTML = hintHTML; }, 1600);
+  }
+
   listEl.addEventListener('mousedown', ev => {
     const card = ev.target.closest('.card');
     if (!card) return;
-    ev.preventDefault();
+    // Do not preventDefault here — WebView2 will not deliver a click event.
     const idx = Number(card.dataset.idx);
     selected = idx;
     const act = ev.target.closest('[data-act]');
     if (act) return;
     renderList();
   });
+
+  listEl.addEventListener('pointerup', async ev => {
+    if (ev.button !== 0) return;
+    const card = ev.target.closest('.card');
+    if (!card) return;
+    const act = ev.target.closest('[data-act]');
+    if (act) return;
+    const id = Number(card.dataset.id);
+    if (!id) return;
+    try {
+      await api('copy', id);
+      flashCopied();
+    } catch (e) {
+      console.error(e);
+    }
+    qEl.focus();
+  });
+
   listEl.addEventListener('click', async ev => {
+    const act = ev.target.closest('[data-act]');
+    if (!act) return;
     const card = ev.target.closest('.card');
     if (!card) return;
     const id = Number(card.dataset.id);
-    const act = ev.target.closest('[data-act]');
     const it = items.find(x => x.id === id);
-    if (act && it) {
-      ev.stopPropagation();
-      if (act.dataset.act === 'pin') {
-        await api('pin', it.id, !it.pinned);
-        await refresh();
-      } else if (act.dataset.act === 'del') {
-        await api('delete', it.id);
-        await refresh();
-      }
-      qEl.focus();
-      return;
-    }
-    try {
-      await api('copy', id);
-    } catch (e) {
-      console.error(e);
+    if (!it) return;
+    ev.stopPropagation();
+    if (act.dataset.act === 'pin') {
+      await api('pin', it.id, !it.pinned);
+      await refresh();
+    } else if (act.dataset.act === 'del') {
+      await api('delete', it.id);
+      await refresh();
     }
     qEl.focus();
   });
