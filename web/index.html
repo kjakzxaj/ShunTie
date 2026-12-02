@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>瞬贴</title>
+<style>
+  :root {
+    --bg: #1b1d24;
+    --card: #242733;
+    --card-hover: #2c3040;
+    --card-on: #2d3450;
+    --text: #f3f4f7;
+    --muted: #b4b8c5;
+    --line: rgba(255,255,255,.07);
+    --accent: #8bb0ff;
+    --accent-dim: rgba(139,176,255,.16);
+    --danger: #ff8b8b;
+    --danger-dim: rgba(255,139,139,.14);
+    --ok: #8ee0b8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    opacity: 1;
+    transform: none;
+    transition: opacity .14s ease, transform .16s cubic-bezier(.2,.8,.2,1);
+  }
+  #app.hiding {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+  }
+  header {
+    padding: 14px 14px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .brand {
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: .04em;
+    color: var(--text);
+  }
+  .brand span { color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 8px; font-size: 12px; }
+  .icon-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .icon-btn:hover, .icon-btn.active { background: var(--card-hover); color: var(--text); }
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #14161c;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0 12px;
+    height: 40px;
+  }
+  .search:focus-within { border-color: rgba(139,176,255,.45); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .search svg { flex: none; color: var(--muted); }
+  .search input {
+    flex: 1;
+    background: transparent;
+    border: 0;
+    outline: none;
+    color: var(--text);
+    font: inherit;
+    min-width: 0;
+  }
+  .search input::placeholder { color: #6d7280; }
+  #list {
+    flex: 1;
+    overflow: auto;
+    padding: 4px 10px 8px;
+    scrollbar-width: thin;
+    scrollbar-color: #3a3e4c transparent;
+  }
+  #list::-webkit-scrollbar { width: 8px; }
+  #list::-webkit-scrollbar-thumb { background: #3a3e4c; border-radius: 8px; border: 2px solid var(--bg); }
+  .group {
+    font-size: 11px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 8px 8px 6px;
+  }
+  .card {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 10px;
+    margin-bottom: 6px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease, transform .12s ease;
+  }
+  .card:hover { background: var(--card-hover); }
+  .card.on {
+    background: var(--card-on);
+    border-color: rgba(139,176,255,.35);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .thumb {
+    width: 48px; height: 48px;
+    border-radius: 8px;
+    background: #16181f;
+    object-fit: cover;
+    display: block;
+  }
+  .kind-mark {
+    width: 36px; height: 36px;
+    border-radius: 9px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+  }
+  .body { min-width: 0; }
+  .preview {
+    color: var(--text);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .preview em { font-style: normal; color: var(--accent); background: var(--accent-dim); border-radius: 3px; padding: 0 1px; }
+  .meta {
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .actions {
+    display: flex;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity .12s ease;
+  }
+  .card:hover .actions, .card.on .actions { opacity: 1; }
+  .actions button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .actions button:hover { background: rgba(255,255,255,.06); color: var(--text); }
+  .actions button.danger:hover { background: var(--danger-dim); color: var(--danger); }
+  .actions button.pin.on { color: var(--accent); opacity: 1; }
+  footer {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px 12px;
+    color: var(--muted);
+    font-size: 11px;
+    border-top: 1px solid var(--line);
+  }
+  footer kbd {
+    font: inherit;
+    background: #14161c;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+    color: #c4c8d4;
+  }
+  .empty, .hint {
+    height: 100%;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--muted);
+    text-align: center;
+    padding: 24px;
+  }
+  .empty strong { color: var(--text); font-weight: 600; font-size: 14px; }
+  #settings {
+    display: none;
+    flex: 1;
+    overflow: auto;
+    padding: 8px 18px 18px;
+  }
+  #settings.show { display: block; }
+  .field { margin: 0 0 18px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .keycap, .num, .toggle-row {
+    background: #14161c;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .keycap {
+    width: 100%;
+    height: 42px;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+    padding: 0 14px;
+  }
+  .keycap.rec { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); color: var(--accent); }
+  .num {
+    width: 100%;
+    height: 42px;
+    color: var(--text);
+    font: inherit;
+    padding: 0 14px;
+    outline: none;
+  }
+  .num:focus, .keycap:focus { border-color: rgba(139,176,255,.45); }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .toggle-row .lbl { font-size: 13px; color: var(--text); }
+  .toggle-row .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .switch {
+    width: 40px; height: 22px;
+    border-radius: 11px;
+    background: #3a3e4c;
+    position: relative;
+    flex: none;
+    cursor: pointer;
+    border: 0;
+  }
+  .switch i {
+    position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #e8eaf0;
+    transition: transform .16s ease, background .16s ease;
+  }
+  .switch.on { background: #5d86e0; }
+  .switch.on i { transform: translateX(18px); background: #fff; }
+  .save-row { display: flex; gap: 8px; margin-top: 8px; }
+  .btn {
+    appearance: none;
+    border: 0;
+    border-radius: 10px;
+    height: 36px;
+    padding: 0 14px;
+    font: inherit;
+    cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: #151821; font-weight: 600; }
+  .btn.ghost { background: var(--card); color: var(--text); }
+  .btn.danger { background: var(--danger-dim); color: var(--danger); }
+  .err { color: var(--danger); font-size: 12px; min-height: 18px; margin: 4px 0 8px; }
+  .confirm {
+    display: none;
+    margin: 0 10px 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #2a2224;
+    color: #f3d3d3;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .confirm.show { display: flex; }
+  .list-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 6px 10px 10px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="top">
+      <div class="brand">瞬贴 <span>本地剪贴板</span></div>
+      <div>
+        <button class="icon-btn" id="btnClear" title="清空未固定的记录" aria-label="清空">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h10M6 5V3.8A1.8 1.8 0 0 1 7.8 2h.4A1.8 1.8 0 0 1 10 3.8V5m-.8 0v8.2A1 1 0 0 1 8.2 14H7.8a1 1 0 0 1-1-1V5"/></svg>
+        </button>
+        <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M8 2.5v1.5M8 12v1.5M2.5 8h1.5M12 8h1.5M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="search" id="searchBox">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+      <input id="q" type="search" placeholder="搜索记录" autocomplete="off" spellcheck="false">
+    </div>
+  </header>
+  <div class="confirm" id="confirm">
+    <span>清空所有未固定的记录？</span>
+    <span>
+      <button class="btn ghost" id="confirmNo" style="height:28px;padding:0 10px">取消</button>
+      <button class="btn danger" id="confirmYes" style="height:28px;padding:0 10px">清空</button>
+    </span>
+  </div>
+  <div id="list">
+    <div class="empty" id="emptyState">
+      <strong>还没有记录</strong>
+      <div>复制文本或图片后，会出现在这里</div>
+    </div>
+  </div>
+  <div id="settings"></div>
+  <footer>
+    <div id="hint"><kbd id="hk">Ctrl+Shift+V</kbd> 打开 · <kbd>Enter</kbd> 粘贴 · <kbd>Esc</kbd> 关闭</div>
+    <div id="count"></div>
+  </footer>
+</div>
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const listEl = document.getElementById('list');
+  const settingsEl = document.getElementById('settings');
+  const qEl = document.getElementById('q');
+  const hkEl = document.getElementById('hk');
+  const countEl = document.getElementById('count');
+  const confirmEl = document.getElementById('confirm');
+  const btnSettings = document.getElementById('btnSettings');
+  const btnClear = document.getElementById('btnClear');
+
+  let items = [];
+  let selected = 0;
+  let view = 'list';
+  let recording = false;
+  let pendingHotkey = '';
+  let settings = null;
+  let seq = 1;
+  const pending = {};
+  let listLoaded = false;
+  let listError = '';
+
+  function withTimeout(p, ms) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('超时')), ms);
+      p.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+    });
+  }
+
+  function call(method, ...params) {
+    const id = seq++;
+    const p = new Promise((resolve, reject) => { pending[id] = { resolve, reject }; });
+    try {
+      chrome.webview.postMessage(JSON.stringify({ id, method, params }));
+    } catch (e) {
+      delete pending[id];
+      return Promise.reject(e);
+    }
+    return p;
+  }
+  window.__shuntieResolve = function (msg) {
+    const p = pending[msg.id];
+    if (!p) return;
+    delete pending[msg.id];
+    if (msg.error) p.reject(new Error(msg.error));
+    else p.resolve(msg.result);
+  };
+
+  async function fetchJSON(url, opt, ms) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms || 2000);
+    try {
+      const r = await fetch(url, Object.assign({ signal: ctrl.signal, cache: 'no-store' }, opt || {}));
+      let body = null;
+      try { body = await r.json(); } catch (e) { body = null; }
+      if (!r.ok || (body && body.ok === false)) {
+        const err = (body && body.error) ? body.error : ('HTTP ' + r.status);
+        throw new Error(err);
+      }
+      return body;
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  function reportUIError(msg) {
+    const text = String(msg || '');
+    fetch('/api/ui-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text.slice(0, 500) })
+    }).catch(() => {});
+    try { call('uiLog', text.slice(0, 500)); } catch (e) {}
+  }
+
+  function unwrapApi(method, body) {
+    if (!body || body.ok === false) throw new Error((body && body.error) || '请求失败');
+    if (method === 'list') return { items: body.items || [], hotkey: body.hotkey };
+    if (Object.prototype.hasOwnProperty.call(body, 'result')) return body.result;
+    return body;
+  }
+
+  function httpSpec(method, params) {
+    switch (method) {
+      case 'list':
+        return { url: '/api/list?q=' + encodeURIComponent(params[0] || ''), opt: null };
+      case 'settings':
+        return { url: '/api/settings', opt: null };
+      case 'saveSettings':
+        return { url: '/api/settings', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params[0] || {}) } };
+      case 'paste':
+        return { url: '/api/paste', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: params[0] }) } };
+      case 'pin':
+        return { url: '/api/pin', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: params[0], pinned: params[1] }) } };
+      case 'delete':
+        return { url: '/api/delete', opt: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: params[0] }) } };
+      case 'clear':
+        return { url: '/api/clear', opt: { method: 'POST' } };
+      case 'close':
+        return { url: '/api/close', opt: { method: 'POST' } };
+      default:
+        return null;
+    }
+  }
+
+  async function api(method, ...params) {
+    const spec = httpSpec(method, params);
+    if (spec) {
+      try {
+        const body = await fetchJSON(spec.url, spec.opt, 2000);
+        return unwrapApi(method, body);
+      } catch (e) {
+        const reason = (e && e.name === 'AbortError') ? '超时' : ((e && e.message) || '网络或服务错误');
+        reportUIError('fetch /api/' + method + ' 失败: ' + reason);
+      }
+    }
+    return await withTimeout(call(method, ...params), 2000);
+  }
+
+  window.__shuntieEvent = function (name) {
+    if (name === 'history-updated' && view === 'list') refresh();
+  };
+  window.__shuntieShow = function (nextView, hotkey) {
+    if (hotkey) hkEl.textContent = hotkey;
+    confirmEl.classList.remove('show');
+    qEl.value = '';
+    selected = 0;
+    recording = false;
+    view = nextView === 'settings' ? 'settings' : 'list';
+    app.classList.remove('hiding');
+    if (view === 'settings') openSettings();
+    else {
+      settingsEl.classList.remove('show');
+      listEl.style.display = '';
+      btnSettings.classList.remove('active');
+      refresh();
+      requestAnimationFrame(() => { try { qEl.focus(); } catch (e) {} });
+    }
+  };
+  window.__shuntieHide = function () {
+    app.classList.add('hiding');
+    recording = false;
+  };
+  function applyList(data) {
+    const res = data || {};
+    const list = Array.isArray(data) ? data : (res.items || []);
+    if (!Array.isArray(data) && res.hotkey) hkEl.textContent = res.hotkey;
+    items = list;
+    listLoaded = true;
+    listError = '';
+    if (selected >= items.length) selected = Math.max(0, items.length - 1);
+    if (view === 'list') renderList();
+  }
+  window.__shuntiePreview = function (data) {
+    app.classList.remove('hiding');
+    settingsEl.classList.remove('show');
+    listEl.style.display = '';
+    view = 'list';
+    if ((qEl.value || '').trim()) {
+      listLoaded = true;
+      refresh();
+      return;
+    }
+    applyList(data);
+  };
+  window.__shuntieLoadError = function (msg) {
+    showLoadError(msg || '无法读取历史');
+  };
+
+  function bindRetry(root) {
+    const btn = (root || document).querySelector('#retryList');
+    if (btn) btn.addEventListener('click', ev => { ev.preventDefault(); refresh(); });
+  }
+
+  function showLoadError(msg) {
+    listError = msg || '无法读取历史';
+    if (view !== 'list') return;
+    if (items.length) {
+      renderList();
+      return;
+    }
+    listEl.innerHTML = '<div class="empty"><strong>无法读取历史</strong><div>界面暂时没能载入已保存的记录，请重试</div><button class="btn ghost" id="retryList" style="margin-top:8px">重试</button></div>';
+    bindRetry(listEl);
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function highlight(text, q) {
+    const src = escapeHtml(text);
+    const qq = (q || '').trim();
+    if (!qq) return src;
+    const re = new RegExp(qq.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig');
+    return src.replace(re, m => '<em>' + m + '</em>');
+  }
+  function relTime(ms) {
+    if (!ms) return '';
+    const d = Date.now() - ms;
+    if (d < 45 * 1000) return '刚刚';
+    if (d < 60 * 60 * 1000) return Math.max(1, Math.round(d / 60000)) + ' 分钟前';
+    if (d < 24 * 60 * 60 * 1000) return Math.max(1, Math.round(d / 3600000)) + ' 小时前';
+    const dt = new Date(ms);
+    const now = new Date();
+    if (dt.getFullYear() === now.getFullYear()) {
+      return (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日';
+    }
+    return dt.getFullYear() + ' 年 ' + (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日';
+  }
+
+  async function refresh() {
+    const q = qEl.value;
+    try {
+      const res = await api('list', q);
+      items = (res && res.items) || [];
+      if (res && res.hotkey) hkEl.textContent = res.hotkey;
+      if (selected >= items.length) selected = Math.max(0, items.length - 1);
+      listLoaded = true;
+      listError = '';
+      renderList();
+    } catch (e) {
+      showLoadError('无法读取历史');
+    }
+  }
+
+  function renderList() {
+    countEl.textContent = items.length ? items.length + ' 条' : '';
+    const q = qEl.value.trim();
+    if (listError && !items.length) {
+      showLoadError(listError);
+      return;
+    }
+    if (!listLoaded && !items.length) {
+      listEl.innerHTML = '<div class="empty"><strong>正在读取历史</strong><div>请稍候</div></div>';
+      return;
+    }
+    if (!items.length) {
+      listEl.innerHTML = q
+        ? '<div class="empty"><strong>没有匹配的记录</strong><div>试试其他关键词</div></div>'
+        : '<div class="empty"><strong>还没有记录</strong><div>复制文本或图片后，会出现在这里</div></div>';
+      return;
+    }
+    const banner = listError
+      ? '<div class="list-banner"><span>无法同步最新历史</span><button class="btn ghost" id="retryList" style="height:28px;padding:0 10px">重试</button></div>'
+      : '';
+    const pins = items.filter(i => i.pinned);
+    const rest = items.filter(i => !i.pinned);
+    let html = '';
+    const render = (it, idx) => {
+      const on = idx === selected ? ' on' : '';
+      const isImg = it.kind === 'image';
+      const left = isImg && it.thumbDataUrl
+        ? `<img class="thumb" alt="" src="${it.thumbDataUrl}">`
+        : `<div class="kind-mark">${isImg
+            ? '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><circle cx="6" cy="7" r="1"/><path d="m4 11 3-3 2 2 3-3 1 1"/></svg>'
+            : '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 3.5h6.5A1.5 1.5 0 0 1 13 5v8a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13V5.8L5 3.5z"/><path d="M5 3.5V6H3"/></svg>'
+          }</div>`;
+      const preview = highlight(isImg ? (it.preview || '图片') : (it.preview || it.text || ''), q);
+      const pinOn = it.pinned ? ' on' : '';
+      return `<div class="card${on}" data-idx="${idx}" data-id="${it.id}">
+        ${left}
+        <div class="body">
+          <div class="preview">${preview}</div>
+          <div class="meta"><span>${relTime(it.updatedAt)}</span>${it.pinned ? '<span>已固定</span>' : ''}</div>
+        </div>
+        <div class="actions">
+          <button class="pin${pinOn}" data-act="pin" title="${it.pinned ? '取消固定' : '固定'}">
+            <svg width="14" height="14" fill="${it.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6"><path d="M7 1.8 8.6 5l3.6.5-2.6 2.6.6 3.6L7 10.2 4.8 11.7l.6-3.6L2.8 5.5 6.4 5 7 1.8z"/></svg>
+          </button>
+          <button class="danger" data-act="del" title="删除">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h8M5.5 4V3h3v1M5 6.2v4.3M7 6.2v4.3M9 6.2v4.3M4 4l.4 7.2A1 1 0 0 0 5.4 12h3.2a1 1 0 0 0 1-.8L10 4"/></svg>
+          </button>
+        </div>
+      </div>`;
+    };
+    let idx = 0;
+    if (pins.length) {
+      html += '<div class="group">已固定</div>';
+      pins.forEach(it => { html += render(it, idx++); });
+    }
+    if (rest.length) {
+      if (pins.length) html += '<div class="group">最近</div>';
+      rest.forEach(it => { html += render(it, idx++); });
+    }
+    listEl.innerHTML = banner + html;
+    bindRetry(listEl);
+    const on = listEl.querySelector('.card.on');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+
+  listEl.addEventListener('mousedown', ev => {
+    const card = ev.target.closest('.card');
+    if (!card) return;
+    ev.preventDefault();
+    const idx = Number(card.dataset.idx);
+    selected = idx;
+    const act = ev.target.closest('[data-act]');
+    if (act) return;
+    renderList();
+  });
+  listEl.addEventListener('click', async ev => {
+    const card = ev.target.closest('.card');
+    if (!card) return;
+    const id = Number(card.dataset.id);
+    const act = ev.target.closest('[data-act]');
+    const it = items.find(x => x.id === id);
+    if (act && it) {
+      ev.stopPropagation();
+      if (act.dataset.act === 'pin') {
+        await api('pin', it.id, !it.pinned);
+        await refresh();
+      } else if (act.dataset.act === 'del') {
+        await api('delete', it.id);
+        await refresh();
+      }
+      qEl.focus();
+      return;
+    }
+    await api('paste', id);
+  });
+
+  let searchTimer = 0;
+  qEl.addEventListener('input', () => {
+    selected = 0;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(refresh, 40);
+  });
+
+  async function openSettings() {
+    view = 'settings';
+    listEl.style.display = 'none';
+    settingsEl.classList.add('show');
+    btnSettings.classList.add('active');
+    confirmEl.classList.remove('show');
+    try {
+      settings = await api('settings');
+    } catch (e) {
+      settings = { hotkey: hkEl.textContent, historyLimit: 1000, autoStart: false, ignorePassword: true };
+    }
+    pendingHotkey = settings.hotkey;
+    renderSettings();
+  }
+
+  function renderSettings() {
+    const s = settings || {};
+    settingsEl.innerHTML = `
+      <div class="field">
+        <label>打开面板的快捷键</label>
+        <button class="keycap${recording ? ' rec' : ''}" id="keycap">${recording ? '请按下新的组合…' : escapeHtml(pendingHotkey || s.hotkey || '')}</button>
+      </div>
+      <div class="field">
+        <label>历史条数上限（20–2000）</label>
+        <input class="num" id="limit" type="number" min="20" max="2000" value="${Number(s.historyLimit) || 1000}">
+      </div>
+      <div class="toggle-row">
+        <div><div class="lbl">开机自启</div><div class="sub">登录 Windows 后自动在托盘运行</div></div>
+        <button class="switch${s.autoStart ? ' on' : ''}" id="swAuto" type="button" aria-pressed="${!!s.autoStart}"><i></i></button>
+      </div>
+      <div class="toggle-row">
+        <div><div class="lbl">忽略密码框的复制</div><div class="sub">尽量跳过密码框和常见密码管理器，不能覆盖所有情况</div></div>
+        <button class="switch${s.ignorePassword ? ' on' : ''}" id="swPass" type="button" aria-pressed="${!!s.ignorePassword}"><i></i></button>
+      </div>
+      <div class="err" id="setErr"></div>
+      <div class="save-row">
+        <button class="btn ghost" id="btnBack">返回</button>
+        <button class="btn primary" id="btnSave">保存</button>
+      </div>`;
+    settingsEl.querySelector('#keycap').addEventListener('click', () => {
+      recording = true;
+      renderSettings();
+    });
+    settingsEl.querySelector('#swAuto').addEventListener('click', ev => {
+      settings.autoStart = !settings.autoStart;
+      ev.currentTarget.classList.toggle('on', settings.autoStart);
+    });
+    settingsEl.querySelector('#swPass').addEventListener('click', ev => {
+      settings.ignorePassword = !settings.ignorePassword;
+      ev.currentTarget.classList.toggle('on', settings.ignorePassword);
+    });
+    settingsEl.querySelector('#btnBack').addEventListener('click', backToList);
+    settingsEl.querySelector('#btnSave').addEventListener('click', saveSettings);
+  }
+
+  async function saveSettings() {
+    const errEl = settingsEl.querySelector('#setErr');
+    const limit = Number(settingsEl.querySelector('#limit').value);
+    try {
+      await api('saveSettings', {
+        hotkey: pendingHotkey,
+        historyLimit: limit,
+        autoStart: !!(settings && settings.autoStart),
+        ignorePassword: !!(settings && settings.ignorePassword)
+      });
+      hkEl.textContent = pendingHotkey;
+      recording = false;
+      backToList();
+    } catch (e) {
+      if (errEl) errEl.textContent = e.message || '保存失败';
+    }
+  }
+
+  function backToList() {
+    recording = false;
+    view = 'list';
+    settingsEl.classList.remove('show');
+    listEl.style.display = '';
+    btnSettings.classList.remove('active');
+    refresh();
+    qEl.focus();
+  }
+
+  btnSettings.addEventListener('click', () => {
+    if (view === 'settings') backToList();
+    else openSettings();
+  });
+  btnClear.addEventListener('click', () => {
+    if (view !== 'list') return;
+    confirmEl.classList.toggle('show');
+  });
+  document.getElementById('confirmNo').addEventListener('click', () => confirmEl.classList.remove('show'));
+  document.getElementById('confirmYes').addEventListener('click', async () => {
+    confirmEl.classList.remove('show');
+    await api('clear');
+    await refresh();
+    qEl.focus();
+  });
+
+  const modMap = { Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Meta: 'Win', OS: 'Win' };
+  function comboFromEvent(e) {
+    const parts = [];
+    if (e.ctrlKey) parts.push('Ctrl');
+    if (e.shiftKey) parts.push('Shift');
+    if (e.altKey) parts.push('Alt');
+    if (e.metaKey) parts.push('Win');
+    let key = e.key;
+    if (modMap[key]) return '';
+    if (key === ' ') key = 'Space';
+    if (key.length === 1) key = key.toUpperCase();
+    if (key.startsWith('Arrow')) key = key.slice(5);
+    parts.push(key);
+    return parts.join('+');
+  }
+
+  document.addEventListener('keydown', ev => {
+    if (recording) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.key === 'Escape') { recording = false; renderSettings(); return; }
+      const combo = comboFromEvent(ev);
+      if (!combo) return;
+      pendingHotkey = combo;
+      recording = false;
+      renderSettings();
+      return;
+    }
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      if (confirmEl.classList.contains('show')) { confirmEl.classList.remove('show'); return; }
+      if (view === 'settings') { backToList(); return; }
+      api('close');
+      return;
+    }
+    if (view === 'settings') return;
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      selected = Math.min(items.length - 1, selected + 1);
+      renderList();
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      selected = Math.max(0, selected - 1);
+      renderList();
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (items[selected]) api('paste', items[selected].id);
+    } else if (ev.key === 'Delete') {
+      ev.preventDefault();
+      if (items[selected]) api('delete', items[selected].id).then(refresh);
+    }
+  });
+
+  function boot() {
+    app.classList.remove('hiding');
+    if (location.hash === '#preview-list') {
+      window.__shuntiePreview([
+        {id:1, kind:'text', preview:'今天会议改到下午三点，请带上上周的纪要。', pinned:true, updatedAt: Date.now()-60000},
+        {id:2, kind:'text', preview:'https://example.com/clipboard-notes', pinned:false, updatedAt: Date.now()-3600*1000},
+        {id:3, kind:'image', preview:'图片 · 1280×720', width:1280, height:720, pinned:false, updatedAt: Date.now()-86400000}
+      ]);
+      return;
+    }
+    renderList();
+    refresh();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

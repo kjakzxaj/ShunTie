@@ -1,0 +1,8 @@
+dist/*.exe
+dist/*.sha256
+*.exe
+*.syso
+*.log
+history.db
+*.tmp
+.DS_Store
