@@ -9,9 +9,9 @@ import (
 )
 
 func TestFixtureStoreListCounts(t *testing.T) {
-	src := FindFixture()
+	src := CommittedFixturePath()
 	if src == "" {
-		t.Fatalf("missing fixture database at %s", FixtureDBPath)
+		t.Fatal("missing committed testdata/history.db fixture")
 	}
 	dir := t.TempDir()
 	if err := VerifyFixtureList(src, dir); err != nil {
@@ -40,12 +40,36 @@ func TestFixtureStoreListCounts(t *testing.T) {
 	}
 }
 
-func TestRunHTTPAndFixture(t *testing.T) {
+func TestRunHTTPEndToEnd(t *testing.T) {
 	var buf bytes.Buffer
 	err := Run(&buf, Options{
 		LogPath:  filepath.Join(t.TempDir(), "selftest.log"),
 		TempDir:  t.TempDir(),
 		SkipClip: true,
+	})
+	if err != nil {
+		t.Fatalf("Run failed: %v\n%s", err, buf.String())
+	}
+	out := buf.String()
+	if !strings.Contains(out, "PASS") {
+		t.Fatalf("expected PASS, got:\n%s", out)
+	}
+	if !strings.Contains(out, "临时库 GET /api/list 返回 5 条") {
+		t.Fatalf("expected temp store HTTP check, got:\n%s", out)
+	}
+}
+
+func TestRunWithCommittedFixture(t *testing.T) {
+	src := CommittedFixturePath()
+	if src == "" {
+		t.Fatal("missing committed testdata/history.db fixture")
+	}
+	var buf bytes.Buffer
+	err := Run(&buf, Options{
+		LogPath:   filepath.Join(t.TempDir(), "selftest.log"),
+		TempDir:   t.TempDir(),
+		HistoryDB: src,
+		SkipClip:  true,
 	})
 	if err != nil {
 		t.Fatalf("Run failed: %v\n%s", err, buf.String())

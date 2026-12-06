@@ -1,5 +1,9 @@
 # 瞬贴
 
+[![CI](https://github.com/kjakzxaj/ShunTie/actions/workflows/ci.yml/badge.svg)](https://github.com/kjakzxaj/ShunTie/actions/workflows/ci.yml)
+[![Go](https://img.shields.io/github/go-mod/go-version/kjakzxaj/ShunTie)](https://github.com/kjakzxaj/ShunTie/blob/main/go.mod)
+[![License: MIT](https://img.shields.io/github/license/kjakzxaj/ShunTie)](https://github.com/kjakzxaj/ShunTie/blob/main/LICENSE)
+
 清爽的 Windows 剪贴板历史工具。托盘常驻，用快捷键呼出圆角浮层，边搜边贴。历史只存在本机，不登录、不上云、无遥测。
 
 需要 64 位 Windows 10 或 Windows 11，以及 Microsoft Edge WebView2 运行时（较新的系统一般已自带）。

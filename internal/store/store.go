@@ -147,7 +147,10 @@ VALUES(?,?,?,?,?,?,?,?,?,0,?,?)`, it.Kind, it.Hash, nilIfEmpty(it.Text), it.Prev
 	if err != nil {
 		return Item{}, err
 	}
-	it.ID, _ = res.LastInsertId()
+	it.ID, err = res.LastInsertId()
+	if err != nil {
+		return Item{}, err
+	}
 	if err := s.trimLocked(limit); err != nil {
 		return Item{}, err
 	}

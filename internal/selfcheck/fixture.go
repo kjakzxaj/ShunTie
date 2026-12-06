@@ -5,19 +5,32 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"shuntie/internal/cliputil"
 	"shuntie/internal/store"
 )
 
-// User history fixture captured from the machine under test. Tests must only
-// assert counts, never log or print item text or previews.
+// Synthetic regression fixture checked into testdata/ (see scripts/gen_selfcheck_fixture.go).
+// Tests must only assert counts, never log or print item text or previews.
 const (
-	FixtureDBPath = "/workspace/shuntie-debug/history.db"
 	FixtureTotal  = 31
 	FixtureText   = 24
 	FixtureImages = 7
 )
+
+// CommittedFixturePath returns the in-repo synthetic history.db used on CI.
+func CommittedFixturePath() string {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		return ""
+	}
+	p := filepath.Join(filepath.Dir(file), "testdata", "history.db")
+	if st, err := os.Stat(p); err == nil && !st.IsDir() {
+		return p
+	}
+	return ""
+}
 
 // FindFixture returns a readable history.db path if one is available.
 func FindFixture() string {
@@ -26,8 +39,8 @@ func FindFixture() string {
 			return p
 		}
 	}
-	if _, err := os.Stat(FixtureDBPath); err == nil {
-		return FixtureDBPath
+	if p := CommittedFixturePath(); p != "" {
+		return p
 	}
 	return ""
 }
